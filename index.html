@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AfiliBot — Automação de Posts</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+
+  :root {
+    --bg:       #0d0f14;
+    --surface:  #161920;
+    --card:     #1e2230;
+    --border:   #2a2f3d;
+    --accent:   #6c63ff;
+    --accent2:  #ff6b6b;
+    --green:    #00d68f;
+    --yellow:   #ffb700;
+    --text:     #e8eaf0;
+    --muted:    #8892a4;
+    --radius:   14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; min-height: 100vh; }
+
+  /* ─── Layout ─────────────────────────────── */
+  .app { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+  .sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 28px 0; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
+  .main { padding: 36px 40px; overflow-y: auto; }
+
+  /* ─── Sidebar ────────────────────────────── */
+  .logo { padding: 0 24px 28px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+  .logo-mark { font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700; }
+  .logo-mark span { color: var(--accent); }
+  .logo-sub { font-size: 11px; color: var(--muted); margin-top: 2px; letter-spacing: .5px; text-transform: uppercase; }
+
+  .nav-item { display: flex; align-items: center; gap: 12px; padding: 12px 24px; cursor: pointer; border-radius: 0; color: var(--muted); font-size: 14px; font-weight: 500; transition: all .15s; border-left: 3px solid transparent; }
+  .nav-item:hover { background: rgba(108,99,255,.08); color: var(--text); }
+  .nav-item.active { background: rgba(108,99,255,.12); color: var(--accent); border-left-color: var(--accent); }
+  .nav-icon { width: 20px; text-align: center; font-size: 16px; }
+  .nav-badge { margin-left: auto; background: var(--accent); color: #fff; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 20px; }
+
+  .sidebar-bottom { margin-top: auto; padding: 16px 24px; border-top: 1px solid var(--border); }
+  .conn-status { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); flex-shrink: 0; }
+  .dot.ok { background: var(--green); box-shadow: 0 0 6px var(--green); }
+
+  /* ─── Header ─────────────────────────────── */
+  .page-header { margin-bottom: 32px; }
+  .page-title { font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700; }
+  .page-sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
+
+  /* ─── Cards ──────────────────────────────── */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+  .card-label { font-size: 11px; font-weight: 600; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); margin-bottom: 16px; }
+
+  /* ─── Sections (tabs) ────────────────────── */
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* ─── Setup page ─────────────────────────── */
+  .setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .setup-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px; }
+  .setup-icon { font-size: 32px; margin-bottom: 14px; }
+  .setup-title { font-family: 'Space Grotesk', sans-serif; font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+  .setup-desc { font-size: 13px; color: var(--muted); line-height: 1.6; margin-bottom: 20px; }
+  .setup-steps { font-size: 12px; color: var(--muted); margin-bottom: 20px; }
+  .setup-steps li { margin-bottom: 4px; padding-left: 4px; }
+  .btn-connect { width: 100%; padding: 12px; background: var(--accent); color: #fff; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity .15s; }
+  .btn-connect:hover { opacity: .85; }
+  .btn-connect.connected { background: var(--green); color: #0d0f14; cursor: default; }
+  .btn-connect.ig { background: linear-gradient(135deg, #833ab4, #fd1d1d, #fcb045); }
+  .btn-connect.ig:hover { opacity: .9; }
+  .btn-connect.ig.connected { background: var(--green); color: #0d0f14; }
+
+  /* ─── Products page ──────────────────────── */
+  .search-bar { display: flex; gap: 10px; margin-bottom: 24px; flex-wrap: wrap; }
+  .search-bar input, .search-bar select { background: var(--card); border: 1px solid var(--border); border-radius: 10px; color: var(--text); padding: 11px 16px; font-size: 14px; font-family: inherit; outline: none; transition: border-color .15s; }
+  .search-bar input:focus, .search-bar select:focus { border-color: var(--accent); }
+  .search-bar input { flex: 1; min-width: 180px; }
+  .search-bar select { min-width: 190px; }
+  .btn-search { padding: 11px 24px; background: var(--accent); color: #fff; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: opacity .15s; }
+  .btn-search:hover { opacity: .85; }
+
+  .price-range { display: flex; gap: 8px; align-items: center; }
+  .price-range input { width: 110px; }
+  .price-range span { color: var(--muted); font-size: 13px; }
+
+  .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+  .product-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; cursor: pointer; transition: all .15s; position: relative; }
+  .product-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .product-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(108,99,255,.3); }
+  .product-card .check { position: absolute; top: 10px; right: 10px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); display: none; align-items: center; justify-content: center; font-size: 12px; z-index: 2; }
+  .product-card.selected .check { display: flex; }
+  .product-img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; padding: 12px; }
+  .product-info { padding: 14px; }
+  .product-title { font-size: 13px; font-weight: 500; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 8px; }
+  .product-price { font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700; color: var(--green); }
+  .product-seller { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  .selection-bar { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 20px; display: flex; align-items: center; gap: 16px; }
+  .selection-bar.hidden { display: none; }
+  .sel-count { font-weight: 600; font-size: 14px; }
+  .btn-proceed { margin-left: auto; padding: 10px 22px; background: var(--accent); color: #fff; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
+
+  /* ─── Caption page ───────────────────────── */
+  .caption-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+  .caption-preview { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .preview-img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; padding: 16px; }
+  .preview-info { padding: 16px; }
+  .preview-title { font-size: 14px; font-weight: 500; margin-bottom: 6px; }
+  .preview-price { font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700; color: var(--green); }
+
+  .tone-tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+  .tone-tab { padding: 8px 16px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--muted); transition: all .15s; background: var(--card); }
+  .tone-tab.active { border-color: var(--accent); color: var(--accent); background: rgba(108,99,255,.1); }
+
+  .btn-generate { width: 100%; padding: 13px; background: linear-gradient(135deg, var(--accent), #a78bfa); color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; margin-bottom: 20px; transition: opacity .15s; }
+  .btn-generate:hover { opacity: .9; }
+  .btn-generate:disabled { opacity: .5; cursor: default; }
+
+  .caption-options { display: flex; flex-direction: column; gap: 12px; }
+  .caption-opt { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; cursor: pointer; transition: all .15s; }
+  .caption-opt:hover { border-color: var(--accent); }
+  .caption-opt.selected { border-color: var(--accent); background: rgba(108,99,255,.08); }
+  .caption-opt-text { font-size: 13px; line-height: 1.7; white-space: pre-wrap; }
+  .caption-select-btn { margin-top: 10px; padding: 6px 14px; background: transparent; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); font-size: 12px; cursor: pointer; transition: all .15s; }
+  .caption-select-btn:hover, .caption-opt.selected .caption-select-btn { border-color: var(--accent); color: var(--accent); }
+
+  /* ─── Schedule page ──────────────────────── */
+  .schedule-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+  .post-types { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  .post-type-btn { flex: 1; min-width: 120px; padding: 14px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; text-align: center; transition: all .15s; }
+  .post-type-btn:hover { border-color: var(--accent); }
+  .post-type-btn.active { border-color: var(--accent); background: rgba(108,99,255,.1); }
+  .post-type-btn .ptb-icon { font-size: 24px; display: block; margin-bottom: 6px; }
+  .post-type-btn .ptb-label { font-size: 13px; font-weight: 500; }
+  .post-type-btn.active .ptb-label { color: var(--accent); }
+
+  .schedule-option { display: flex; gap: 12px; margin-bottom: 20px; }
+  .sched-btn { flex: 1; padding: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; cursor: pointer; text-align: center; font-size: 13px; font-weight: 500; color: var(--muted); transition: all .15s; }
+  .sched-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(108,99,255,.1); }
+
+  .datetime-input { width: 100%; padding: 12px 16px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 14px; font-family: inherit; outline: none; margin-bottom: 20px; display: none; }
+  .datetime-input.visible { display: block; }
+
+  .btn-post { width: 100%; padding: 15px; background: linear-gradient(135deg, #ff6b6b, #ee5a24); color: #fff; border: none; border-radius: 10px; font-size: 16px; font-weight: 700; cursor: pointer; transition: opacity .15s; letter-spacing: .3px; }
+  .btn-post:hover { opacity: .9; }
+  .btn-post:disabled { opacity: .5; cursor: default; }
+
+  .final-preview { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .final-preview-img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; padding: 20px; }
+  .final-preview-caption { padding: 16px; font-size: 13px; line-height: 1.7; color: var(--muted); white-space: pre-wrap; max-height: 160px; overflow-y: auto; }
+
+  /* ─── Queue page ─────────────────────────── */
+  .queue-list { display: flex; flex-direction: column; gap: 12px; }
+  .queue-item { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; display: flex; align-items: center; gap: 16px; }
+  .queue-thumb { width: 60px; height: 60px; object-fit: contain; background: #fff; border-radius: 8px; padding: 4px; flex-shrink: 0; }
+  .queue-info { flex: 1; min-width: 0; }
+  .queue-title { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .queue-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .queue-status { padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; background: rgba(255,183,0,.15); color: var(--yellow); }
+  .queue-status.posted { background: rgba(0,214,143,.15); color: var(--green); }
+  .btn-remove { padding: 6px 12px; background: rgba(255,107,107,.1); border: 1px solid rgba(255,107,107,.3); border-radius: 8px; color: var(--accent2); font-size: 12px; cursor: pointer; transition: all .15s; }
+  .btn-remove:hover { background: rgba(255,107,107,.2); }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
+  .empty-state .es-icon { font-size: 40px; margin-bottom: 12px; }
+  .empty-state .es-text { font-size: 15px; }
+
+  /* ─── Toast ──────────────────────────────── */
+  #toast { position: fixed; bottom: 24px; right: 24px; padding: 14px 20px; border-radius: 12px; font-size: 14px; font-weight: 500; z-index: 9999; transform: translateY(80px); opacity: 0; transition: all .3s; pointer-events: none; }
+  #toast.show { transform: translateY(0); opacity: 1; }
+  #toast.success { background: var(--green); color: #0d0f14; }
+  #toast.error   { background: var(--accent2); color: #fff; }
+  #toast.info    { background: var(--accent); color: #fff; }
+
+  /* ─── Loader ─────────────────────────────── */
+  .spinner { display: inline-block; width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: middle; margin-right: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-products { text-align: center; padding: 60px; color: var(--muted); }
+  .loading-products .spinner { width: 32px; height: 32px; border-width: 3px; margin: 0 auto 12px; display: block; }
+
+  /* ─── Guide modal ────────────────────────── */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; display: none; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 32px; max-width: 600px; width: 100%; max-height: 90vh; overflow-y: auto; }
+  .modal-title { font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+  .modal-sub { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
+  .step-block { border-left: 3px solid var(--accent); padding: 14px 16px; margin-bottom: 16px; background: rgba(108,99,255,.05); border-radius: 0 10px 10px 0; }
+  .step-num { font-size: 11px; color: var(--accent); font-weight: 700; letter-spacing: .6px; text-transform: uppercase; margin-bottom: 4px; }
+  .step-title { font-weight: 600; font-size: 15px; margin-bottom: 6px; }
+  .step-body { font-size: 13px; color: var(--muted); line-height: 1.7; }
+  .step-body a { color: var(--accent); }
+  .modal-close { margin-top: 24px; width: 100%; padding: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 14px; cursor: pointer; }
+
+  /* ─── Scrollbar ──────────────────────────── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-mark">Afili<span>Bot</span></div>
+      <div class="logo-sub">Automação de Afiliados</div>
+    </div>
+    <nav>
+      <div class="nav-item active" onclick="nav('setup')">
+        <span class="nav-icon">⚙️</span> Configurar
+      </div>
+      <div class="nav-item" onclick="nav('products')">
+        <span class="nav-icon">🛍️</span> Buscar Produtos
+      </div>
+      <div class="nav-item" onclick="nav('caption')">
+        <span class="nav-icon">✍️</span> Criar Legenda
+      </div>
+      <div class="nav-item" onclick="nav('schedule')">
+        <span class="nav-icon">📲</span> Publicar
+      </div>
+      <div class="nav-item" onclick="nav('queue')">
+        <span class="nav-icon">📋</span> Fila de Posts
+        <span class="nav-badge" id="queueBadge" style="display:none">0</span>
+      </div>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="conn-status">
+        <div class="dot" id="dotML"></div>
+        <span>Mercado Livre</span>
+      </div>
+      <div class="conn-status">
+        <div class="dot" id="dotIG"></div>
+        <span>Instagram</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- ═══ SETUP ═══ -->
+    <section class="section active" id="sec-setup">
+      <div class="page-header">
+        <div class="page-title">Conectar Contas</div>
+        <div class="page-sub">Conecte o Mercado Livre e o Instagram uma vez para começar a automatizar</div>
+      </div>
+      <div class="setup-grid">
+        <div class="setup-card">
+          <div class="setup-icon">🛒</div>
+          <div class="setup-title">Mercado Livre Afiliados</div>
+          <div class="setup-desc">Autorize o acesso para buscar produtos e gerar seus links de afiliado automaticamente.</div>
+          <ol class="setup-steps">
+            <li>Acesse <b>afiliados.mercadolivre.com.br</b></li>
+            <li>Crie sua conta de afiliado (gratuito)</li>
+            <li>Volte aqui e clique em Conectar</li>
+          </ol>
+          <button class="btn-connect" id="btnML" onclick="connectML()">
+            Conectar Mercado Livre
+          </button>
+        </div>
+        <div class="setup-card">
+          <div class="setup-icon">📸</div>
+          <div class="setup-title">Instagram Business</div>
+          <div class="setup-desc">Conecte via login oficial do Facebook. Requer conta Business ou Creator no Instagram.</div>
+          <ol class="setup-steps">
+            <li>No Instagram: Configurações → Conta</li>
+            <li>"Mudar para conta profissional" (grátis)</li>
+            <li>Conecte a conta a uma Página do Facebook</li>
+            <li>Clique em Conectar abaixo</li>
+          </ol>
+          <button class="btn-connect ig" id="btnIG" onclick="connectIG()">
+            Conectar Instagram
+          </button>
+        </div>
+      </div>
+
+      <!-- Setup guide -->
+      <div style="margin-top:24px;">
+        <div class="card">
+          <div class="card-label">⚡ Configuração do Servidor (para desenvolvedores)</div>
+          <p style="font-size:13px;color:var(--muted);line-height:1.8;margin-bottom:12px;">
+            Para que este sistema funcione em produção, configure as variáveis de ambiente abaixo no seu servidor (Railway, Render, etc.):
+          </p>
+          <div style="background:var(--bg);border-radius:10px;padding:16px;font-family:monospace;font-size:12px;color:#a78bfa;line-height:2;">
+            ML_CLIENT_ID=seu_client_id_do_ml<br>
+            ML_CLIENT_SECRET=seu_client_secret_do_ml<br>
+            ML_REDIRECT_URI=https://seuapp.railway.app/ml/callback<br>
+            IG_APP_ID=seu_app_id_do_facebook<br>
+            IG_APP_SECRET=seu_app_secret_do_facebook<br>
+            IG_REDIRECT_URI=https://seuapp.railway.app/ig/callback<br>
+            SECRET_KEY=uma_chave_aleatoria_longa<br>
+            ANTHROPIC_API_KEY=sua_chave_opcional_para_ia
+          </div>
+          <button onclick="document.getElementById('guideModal').classList.add('open')"
+            style="margin-top:16px;padding:10px 20px;background:transparent;border:1px solid var(--border);border-radius:10px;color:var(--muted);font-size:13px;cursor:pointer;">
+            📖 Ver guia completo de como obter cada chave
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ PRODUCTS ═══ -->
+    <section class="section" id="sec-products">
+      <div class="page-header">
+        <div class="page-title">Buscar Produtos</div>
+        <div class="page-sub">Encontre produtos por nicho, filtre por preço e selecione para postar</div>
+      </div>
+
+      <div class="search-bar">
+        <input type="text" id="searchQuery" placeholder="Ex: fone bluetooth, tênis nike, airfryer..." onkeydown="if(event.key==='Enter')searchProducts()">
+        <select id="categorySelect">
+          <option value="">Todas as categorias</option>
+        </select>
+        <div class="price-range">
+          <span>R$</span>
+          <input type="number" id="minPrice" placeholder="Min" style="width:90px">
+          <span>–</span>
+          <input type="number" id="maxPrice" placeholder="Max" style="width:90px">
+        </div>
+        <button class="btn-search" onclick="searchProducts()">🔍 Buscar</button>
+      </div>
+
+      <div id="selectionBar" class="selection-bar hidden">
+        <span class="sel-count"><span id="selCount">0</span> produto(s) selecionado(s)</span>
+        <button class="btn-proceed" onclick="nav('caption')">Criar legenda →</button>
+      </div>
+
+      <div id="productsGrid" class="products-grid"></div>
+    </section>
+
+    <!-- ═══ CAPTION ═══ -->
+    <section class="section" id="sec-caption">
+      <div class="page-header">
+        <div class="page-title">Criar Legenda</div>
+        <div class="page-sub">Escolha o tom e gere legendas com IA para o produto selecionado</div>
+      </div>
+
+      <div id="captionNoProduct" style="display:none">
+        <div class="empty-state">
+          <div class="es-icon">🛍️</div>
+          <div class="es-text">Selecione um produto primeiro na aba "Buscar Produtos"</div>
+        </div>
+      </div>
+
+      <div id="captionContent" style="display:none" class="caption-layout">
+        <div>
+          <div class="card" style="margin-bottom:20px;">
+            <div class="card-label">Produto selecionado</div>
+            <div id="captionProductPreview"></div>
+          </div>
+          <div class="card">
+            <div class="card-label">Tom da legenda</div>
+            <div class="tone-tabs">
+              <div class="tone-tab active" onclick="setTone('urgency',this)">🔥 Urgência</div>
+              <div class="tone-tab" onclick="setTone('casual',this)">😎 Casual</div>
+              <div class="tone-tab" onclick="setTone('premium',this)">✨ Premium</div>
+            </div>
+            <button class="btn-generate" id="btnGenerate" onclick="generateCaptions()">
+              ✨ Gerar legendas com IA
+            </button>
+            <div id="captionLoading" style="display:none;text-align:center;color:var(--muted);font-size:14px;padding:16px;">
+              <span class="spinner"></span> Gerando legendas...
+            </div>
+            <div class="caption-options" id="captionOptions"></div>
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <div class="card-label">Preview Instagram</div>
+            <div id="igPreviewImg" style="background:#fff;aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:10px;overflow:hidden;margin-bottom:12px;"></div>
+            <div style="font-size:13px;color:var(--muted);font-style:italic;" id="igPreviewCaption">Selecione uma legenda para ver o preview</div>
+          </div>
+          <button onclick="nav('schedule')" style="margin-top:16px;width:100%;padding:13px;background:var(--accent);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;">
+            Ir para Publicar →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ SCHEDULE ═══ -->
+    <section class="section" id="sec-schedule">
+      <div class="page-header">
+        <div class="page-title">Publicar no Instagram</div>
+        <div class="page-sub">Poste agora ou agende para o melhor horário</div>
+      </div>
+
+      <div id="scheduleNoProduct" style="display:none">
+        <div class="empty-state">
+          <div class="es-icon">✍️</div>
+          <div class="es-text">Crie uma legenda primeiro antes de publicar</div>
+        </div>
+      </div>
+
+      <div id="scheduleContent" style="display:none" class="schedule-layout">
+        <div>
+          <div class="card" style="margin-bottom:20px;">
+            <div class="card-label">Onde publicar</div>
+            <div class="post-types">
+              <div class="post-type-btn active" id="ptFeed" onclick="togglePostType('FEED',this)">
+                <span class="ptb-icon">📷</span>
+                <span class="ptb-label">Feed</span>
+              </div>
+              <div class="post-type-btn" id="ptStories" onclick="togglePostType('STORIES',this)">
+                <span class="ptb-icon">⭕</span>
+                <span class="ptb-label">Stories</span>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-label">Quando publicar</div>
+            <div class="schedule-option">
+              <div class="sched-btn active" id="schedNow" onclick="setSchedule('now',this)">⚡ Agora</div>
+              <div class="sched-btn" id="schedLater" onclick="setSchedule('later',this)">📅 Agendar</div>
+            </div>
+            <input type="datetime-local" class="datetime-input" id="schedDatetime">
+            <button class="btn-post" id="btnPost" onclick="publishPost()">
+              📲 Publicar Agora
+            </button>
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <div class="card-label">Preview final</div>
+            <div id="finalPreviewImg" style="background:#fff;aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:10px;overflow:hidden;margin-bottom:12px;"></div>
+            <div style="font-size:12px;color:var(--muted);line-height:1.7;white-space:pre-wrap;max-height:200px;overflow-y:auto;" id="finalPreviewCaption"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ QUEUE ═══ -->
+    <section class="section" id="sec-queue">
+      <div class="page-header">
+        <div class="page-title">Fila de Posts</div>
+        <div class="page-sub">Posts agendados e histórico de publicações</div>
+      </div>
+      <div id="queueList" class="queue-list"></div>
+    </section>
+
+  </main>
+</div>
+
+<!-- GUIDE MODAL -->
+<div class="modal-overlay" id="guideModal">
+  <div class="modal">
+    <div class="modal-title">📖 Guia: Como obter as credenciais</div>
+    <div class="modal-sub">Siga os passos abaixo para configurar cada integração</div>
+
+    <div style="font-size:13px;font-weight:700;color:var(--accent);margin-bottom:12px;text-transform:uppercase;letter-spacing:.6px;">🛒 Mercado Livre</div>
+
+    <div class="step-block">
+      <div class="step-num">Passo 1</div>
+      <div class="step-title">Criar conta de Afiliado ML</div>
+      <div class="step-body">Acesse <a href="https://afiliados.mercadolivre.com.br" target="_blank">afiliados.mercadolivre.com.br</a> e cadastre-se. É gratuito.</div>
+    </div>
+    <div class="step-block">
+      <div class="step-num">Passo 2</div>
+      <div class="step-title">Criar App no Portal de Desenvolvedores</div>
+      <div class="step-body">Acesse <a href="https://developers.mercadolivre.com.br" target="_blank">developers.mercadolivre.com.br</a> → "Criar App". Preencha nome e coloque a URL do seu app no campo "Redirect URI" (ex: https://seuapp.railway.app/ml/callback). Você receberá o <b>Client ID</b> e <b>Client Secret</b>.</div>
+    </div>
+
+    <div style="font-size:13px;font-weight:700;color:#fd1d1d;margin:20px 0 12px;text-transform:uppercase;letter-spacing:.6px;">📸 Instagram</div>
+
+    <div class="step-block">
+      <div class="step-num">Passo 1</div>
+      <div class="step-title">Converter Instagram para Business/Creator</div>
+      <div class="step-body">No app do Instagram: Configurações → Conta → "Mudar para conta profissional". Vincule a uma Página do Facebook.</div>
+    </div>
+    <div class="step-block">
+      <div class="step-num">Passo 2</div>
+      <div class="step-title">Criar App no Meta for Developers</div>
+      <div class="step-body">Acesse <a href="https://developers.facebook.com" target="_blank">developers.facebook.com</a> → "Criar App" → tipo "Business". Adicione o produto <b>Instagram Graph API</b>. Configure o Redirect URI (ex: https://seuapp.railway.app/ig/callback). Você receberá o <b>App ID</b> e <b>App Secret</b>.</div>
+    </div>
+    <div class="step-block">
+      <div class="step-num">Passo 3</div>
+      <div class="step-title">Solicitar permissões</div>
+      <div class="step-body">No painel do app Meta, solicite as permissões: <b>instagram_basic</b>, <b>instagram_content_publish</b> e <b>pages_read_engagement</b>.</div>
+    </div>
+
+    <div style="font-size:13px;font-weight:700;color:var(--green);margin:20px 0 12px;text-transform:uppercase;letter-spacing:.6px;">🚀 Deploy no Railway</div>
+
+    <div class="step-block">
+      <div class="step-num">Passo 1</div>
+      <div class="step-title">Criar projeto no Railway</div>
+      <div class="step-body">Acesse <a href="https://railway.app" target="_blank">railway.app</a>, crie uma conta gratuita e clique em "New Project" → "Deploy from GitHub".</div>
+    </div>
+    <div class="step-block">
+      <div class="step-num">Passo 2</div>
+      <div class="step-title">Configurar variáveis de ambiente</div>
+      <div class="step-body">No projeto Railway: Settings → Variables. Adicione todas as variáveis do .env. O Railway fornece a URL do seu app para usar nos Redirect URIs.</div>
+    </div>
+
+    <button class="modal-close" onclick="document.getElementById('guideModal').classList.remove('open')">Fechar guia</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ─── State ────────────────────────────────────────────────────
+const state = {
+  selectedProducts: [],
+  currentProduct: null,
+  selectedCaption: null,
+  captionTone: 'urgency',
+  postTypes: ['FEED'],
+  scheduleMode: 'now',
+  mlConnected: false,
+  igConnected: false,
+};
+
+// ─── Navigation ───────────────────────────────────────────────
+function nav(section) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('sec-' + section).classList.add('active');
+  const navItems = document.querySelectorAll('.nav-item');
+  const map = {setup:0, products:1, caption:2, schedule:3, queue:4};
+  navItems[map[section]]?.classList.add('active');
+
+  if (section === 'caption') renderCaptionPage();
+  if (section === 'schedule') renderSchedulePage();
+  if (section === 'queue') loadQueue();
+}
+
+// ─── Toast ────────────────────────────────────────────────────
+function toast(msg, type='info') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `show ${type}`;
+  setTimeout(() => t.className = '', 3000);
+}
+
+// ─── Connection status ────────────────────────────────────────
+async function checkStatus() {
+  try {
+    const [ml, ig] = await Promise.all([
+      fetch('/api/ml/status').then(r=>r.json()),
+      fetch('/api/ig/status').then(r=>r.json())
+    ]);
+    state.mlConnected = ml.connected;
+    state.igConnected = ig.connected;
+    document.getElementById('dotML').className = 'dot' + (ml.connected ? ' ok' : '');
+    document.getElementById('dotIG').className = 'dot' + (ig.connected ? ' ok' : '');
+    if (ml.connected) { document.getElementById('btnML').textContent = '✅ Mercado Livre Conectado'; document.getElementById('btnML').classList.add('connected'); }
+    if (ig.connected) { document.getElementById('btnIG').textContent = '✅ Instagram Conectado'; document.getElementById('btnIG').classList.add('connected'); }
+  } catch(e) {}
+}
+
+function connectML() {
+  window.location.href = '/ml/auth';
+}
+function connectIG() {
+  window.location.href = '/ig/auth';
+}
+
+// Check URL params for connection success
+const urlParams = new URLSearchParams(window.location.search);
+if (urlParams.get('connected') === 'ml') toast('Mercado Livre conectado com sucesso! ✅', 'success');
+if (urlParams.get('connected') === 'ig') toast('Instagram conectado com sucesso! ✅', 'success');
+if (urlParams.get('error')) toast('Erro na conexão. Tente novamente.', 'error');
+
+// ─── Categories ───────────────────────────────────────────────
+async function loadCategories() {
+  const r = await fetch('/api/categories');
+  const data = await r.json();
+  const sel = document.getElementById('categorySelect');
+  data.categories.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.id;
+    opt.textContent = c.name;
+    sel.appendChild(opt);
+  });
+}
+
+// ─── Products ─────────────────────────────────────────────────
+async function searchProducts() {
+  const q = document.getElementById('searchQuery').value;
+  const cat = document.getElementById('categorySelect').value;
+  const min = document.getElementById('minPrice').value;
+  const max = document.getElementById('maxPrice').value;
+
+  if (!q && !cat) { toast('Digite algo para buscar ou selecione uma categoria', 'error'); return; }
+
+  const grid = document.getElementById('productsGrid');
+  grid.innerHTML = '<div class="loading-products"><div class="spinner"></div>Buscando produtos...</div>';
+
+  const params = new URLSearchParams();
+  if (q)   params.set('q', q);
+  if (cat) params.set('category', cat);
+  if (min) params.set('min_price', min);
+  if (max) params.set('max_price', max);
+
+  try {
+    const r = await fetch('/api/products/search?' + params);
+    const data = await r.json();
+    if (data.error) { toast(data.error, 'error'); grid.innerHTML = ''; return; }
+    renderProducts(data.products);
+  } catch(e) {
+    toast('Erro ao buscar produtos', 'error');
+    grid.innerHTML = '';
+  }
+}
+
+function renderProducts(products) {
+  const grid = document.getElementById('productsGrid');
+  if (!products.length) { grid.innerHTML = '<div class="empty-state"><div class="es-icon">🔍</div><div class="es-text">Nenhum produto encontrado. Tente outros termos.</div></div>'; return; }
+
+  grid.innerHTML = products.map(p => {
+    const price = `R$ ${p.price.toLocaleString('pt-BR', {minimumFractionDigits:2})}`;
+    const sel = state.selectedProducts.find(s=>s.id===p.id);
+    return `<div class="product-card ${sel?'selected':''}" id="pc-${p.id}" onclick="toggleProduct(${JSON.stringify(p).replace(/"/g,'&quot;')})">
+      <div class="check">✓</div>
+      <img class="product-img" src="${p.image}" alt="${p.title}" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect fill=%22%23eee%22 width=%22100%22 height=%22100%22/><text y=%22.9em%22 font-size=%2290%22>🛒</text></svg>'">
+      <div class="product-info">
+        <div class="product-title">${p.title}</div>
+        <div class="product-price">${price}</div>
+        <div class="product-seller">${p.seller}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleProduct(product) {
+  const idx = state.selectedProducts.findIndex(p=>p.id===product.id);
+  if (idx === -1) {
+    state.selectedProducts.push(product);
+    document.getElementById('pc-'+product.id)?.classList.add('selected');
+  } else {
+    state.selectedProducts.splice(idx,1);
+    document.getElementById('pc-'+product.id)?.classList.remove('selected');
+  }
+  updateSelectionBar();
+}
+
+function updateSelectionBar() {
+  const bar = document.getElementById('selectionBar');
+  const count = state.selectedProducts.length;
+  document.getElementById('selCount').textContent = count;
+  bar.classList.toggle('hidden', count === 0);
+  // Set current product to first selected
+  if (count > 0) state.currentProduct = state.selectedProducts[0];
+}
+
+// ─── Caption ──────────────────────────────────────────────────
+function renderCaptionPage() {
+  if (!state.currentProduct) {
+    document.getElementById('captionNoProduct').style.display = 'block';
+    document.getElementById('captionContent').style.display = 'none';
+    return;
+  }
+  document.getElementById('captionNoProduct').style.display = 'none';
+  document.getElementById('captionContent').style.display = 'grid';
+
+  const p = state.currentProduct;
+  const price = `R$ ${p.price.toLocaleString('pt-BR', {minimumFractionDigits:2})}`;
+  document.getElementById('captionProductPreview').innerHTML = `
+    <div style="display:flex;gap:14px;align-items:center;">
+      <img src="${p.image}" style="width:70px;height:70px;object-fit:contain;background:#fff;border-radius:8px;padding:4px;">
+      <div>
+        <div style="font-size:14px;font-weight:500;margin-bottom:4px">${p.title}</div>
+        <div style="font-size:18px;font-weight:700;color:var(--green)">${price}</div>
+      </div>
+    </div>`;
+
+  document.getElementById('igPreviewImg').innerHTML = `<img src="${p.image}" style="width:100%;height:100%;object-fit:contain;">`;
+  document.getElementById('finalPreviewImg').innerHTML = `<img src="${p.image}" style="width:100%;height:100%;object-fit:contain;">`;
+}
+
+function setTone(tone, el) {
+  state.captionTone = tone;
+  document.querySelectorAll('.tone-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+}
+
+async function generateCaptions() {
+  if (!state.currentProduct) return;
+  const btn = document.getElementById('btnGenerate');
+  const loading = document.getElementById('captionLoading');
+  btn.style.display = 'none';
+  loading.style.display = 'block';
+
+  // Get affiliate link
+  let affiliateUrl = state.currentProduct.url;
+  try {
+    const r = await fetch('/api/products/affiliate-link?url=' + encodeURIComponent(state.currentProduct.url));
+    if (r.ok) affiliateUrl = (await r.json()).affiliate_url || affiliateUrl;
+  } catch(e) {}
+
+  try {
+    const r = await fetch('/api/caption/generate', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ product: state.currentProduct, tone: state.captionTone, affiliate_url: affiliateUrl })
+    });
+    const data = await r.json();
+    renderCaptions(data.captions);
+  } catch(e) {
+    toast('Erro ao gerar legendas', 'error');
+  } finally {
+    btn.style.display = 'block';
+    loading.style.display = 'none';
+  }
+}
+
+function renderCaptions(captions) {
+  const container = document.getElementById('captionOptions');
+  container.innerHTML = captions.map((c,i) => `
+    <div class="caption-opt ${i===0?'selected':''}" id="captopt-${i}" onclick="selectCaption(${i}, ${JSON.stringify(c).replace(/"/g,'&quot;')})">
+      <div class="caption-opt-text">${c}</div>
+      <button class="caption-select-btn">${i===0?'✓ Selecionada':'Usar esta'}</button>
+    </div>`).join('');
+
+  if (captions[0]) {
+    state.selectedCaption = captions[0];
+    document.getElementById('igPreviewCaption').textContent = captions[0];
+    document.getElementById('finalPreviewCaption').textContent = captions[0];
+  }
+}
+
+function selectCaption(idx, caption) {
+  state.selectedCaption = caption;
+  document.querySelectorAll('.caption-opt').forEach((el,i) => {
+    el.classList.toggle('selected', i===idx);
+    el.querySelector('.caption-select-btn').textContent = i===idx ? '✓ Selecionada' : 'Usar esta';
+  });
+  document.getElementById('igPreviewCaption').textContent = caption;
+  document.getElementById('finalPreviewCaption').textContent = caption;
+}
+
+// ─── Schedule / Publish ───────────────────────────────────────
+function renderSchedulePage() {
+  if (!state.currentProduct || !state.selectedCaption) {
+    document.getElementById('scheduleNoProduct').style.display = 'block';
+    document.getElementById('scheduleContent').style.display = 'none';
+    return;
+  }
+  document.getElementById('scheduleNoProduct').style.display = 'none';
+  document.getElementById('scheduleContent').style.display = 'grid';
+}
+
+function togglePostType(type, el) {
+  const idx = state.postTypes.indexOf(type);
+  if (idx === -1) { state.postTypes.push(type); el.classList.add('active'); }
+  else if (state.postTypes.length > 1) { state.postTypes.splice(idx,1); el.classList.remove('active'); }
+}
+
+function setSchedule(mode, el) {
+  state.scheduleMode = mode;
+  document.querySelectorAll('.sched-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  const dt = document.getElementById('schedDatetime');
+  dt.classList.toggle('visible', mode==='later');
+  document.getElementById('btnPost').textContent = mode === 'now' ? '📲 Publicar Agora' : '📅 Agendar Post';
+}
+
+async function publishPost() {
+  if (!state.currentProduct || !state.selectedCaption) { toast('Selecione produto e legenda primeiro', 'error'); return; }
+
+  const btn = document.getElementById('btnPost');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Publicando...';
+
+  const payload = {
+    image_url: state.currentProduct.image.replace('I.jpg','O.jpg'),
+    caption: state.selectedCaption,
+    post_types: state.postTypes,
+    product: state.currentProduct
+  };
+
+  try {
+    if (state.scheduleMode === 'now') {
+      const r = await fetch('/api/post/now', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+      const data = await r.json();
+      if (data.success) {
+        toast('Post publicado com sucesso! 🎉', 'success');
+        setTimeout(()=>nav('queue'), 1500);
+      } else {
+        const errs = Object.values(data.results||{}).map(v=>v.error).filter(Boolean).join(', ');
+        toast('Erro: ' + (errs || 'Falha ao publicar'), 'error');
+      }
+    } else {
+      const scheduledAt = document.getElementById('schedDatetime').value;
+      if (!scheduledAt) { toast('Selecione a data e horário', 'error'); return; }
+      payload.scheduled_at = scheduledAt;
+      const r = await fetch('/api/post/schedule', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+      const data = await r.json();
+      if (data.success) {
+        toast('Post agendado com sucesso! 📅', 'success');
+        setTimeout(()=>nav('queue'), 1500);
+      }
+    }
+  } catch(e) {
+    toast('Erro ao publicar', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = state.scheduleMode === 'now' ? '📲 Publicar Agora' : '📅 Agendar Post';
+  }
+}
+
+// ─── Queue ────────────────────────────────────────────────────
+async function loadQueue() {
+  const r = await fetch('/api/queue');
+  const data = await r.json();
+  const posts = data.posts;
+  const badge = document.getElementById('queueBadge');
+  badge.style.display = posts.length ? 'inline' : 'none';
+  badge.textContent = posts.length;
+
+  const list = document.getElementById('queueList');
+  if (!posts.length) {
+    list.innerHTML = '<div class="empty-state"><div class="es-icon">📭</div><div class="es-text">Nenhum post na fila ainda</div></div>';
+    return;
+  }
+  list.innerHTML = posts.map(p => {
+    const types = (p.post_types||['FEED']).join(' + ');
+    const time = p.scheduled ? new Date(p.scheduled).toLocaleString('pt-BR') : 'Imediato';
+    return `<div class="queue-item">
+      <img class="queue-thumb" src="${p.image_url||''}" onerror="this.style.display='none'">
+      <div class="queue-info">
+        <div class="queue-title">${p.product?.title||'Produto'}</div>
+        <div class="queue-meta">${types} • ${time}</div>
+      </div>
+      <div class="queue-status ${p.status==='posted'?'posted':''}">${p.status==='posted'?'✅ Publicado':'⏳ Agendado'}</div>
+      <button class="btn-remove" onclick="removeFromQueue(${p.id})">Remover</button>
+    </div>`;
+  }).join('');
+}
+
+async function removeFromQueue(id) {
+  await fetch('/api/queue/'+id, {method:'DELETE'});
+  loadQueue();
+}
+
+// ─── Init ─────────────────────────────────────────────────────
+checkStatus();
+loadCategories();
+</script>
+</body>
+</html>
